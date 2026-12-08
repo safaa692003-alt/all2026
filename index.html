@@ -835,6 +835,104 @@ select.form-input { cursor: pointer; appearance: none; background-image: url("da
 <button onclick="addTrainee()" class="btn-primary bg-green-600 text-white">➕ إضافة</button>
 <button onclick="exportTraineesToExcel()" class="btn-excel">📊 Excel</button>
 <button onclick="exportTraineesToWord()" class="btn-word">📄 Word</button>
+<button type="button" onclick="scrollToTraineeOcr()" class="btn-primary" style="background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%); color: white;">📷 قراءة صورة واستخلاص النص</button>
+</div>
+</div>
+
+<!-- ==================== ميزة قراءة الصور واستخلاص الكتابة منها (OCR) ==================== -->
+<div id="traineeOcrCard" class="bg-white rounded-2xl shadow-xl p-6" style="border: 2px solid #99f6e4;">
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 3px solid #0d9488;">
+    <div>
+        <h3 style="margin: 0; font-size: 1.35rem; font-weight: 800; color: #0f766e;">📷 قراءة الصور واستخلاص الكتابة منها (مطبوع وخط يد)</h3>
+        <p style="margin: 4px 0 0 0; font-size: 0.85rem; color: #475569; font-weight: 600;">تحسين تلقائي متقدم لصور الورق وخط اليد (إزالة الظلال، تقوية حبر القلم، تكبير الدقة) لاستخلاص النص وتعبئة الحقول</p>
+    </div>
+    <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+        <select id="traineeOcrMode" class="form-input" onchange="onTraineeOcrSettingsChanged()" style="width: auto; padding: 0.45rem 2rem 0.45rem 0.75rem; font-size: 0.85rem; border-color: #0d9488; font-weight: 700;">
+            <option value="auto" selected>✨ تلقائي ذكي (يقارن المحسّنة والمطبوعة ويختار الأدق)</option>
+            <option value="printed">📄 مستند أو جدول مطبوع (وضوح وتكبير بدون تشويه)</option>
+            <option value="handwriting">✍️ وضع خط اليد (تحسين قوي + إزالة الظلال)</option>
+            <option value="raw">🖼️ الصورة الأصلية بدون معالجة</option>
+        </select>
+        <select id="traineeOcrLang" class="form-input" style="width: auto; padding: 0.45rem 2rem 0.45rem 0.75rem; font-size: 0.85rem;">
+            <option value="ar" selected>العربية فقط (Arabic)</option>
+            <option value="ar+en">العربية + الإنجليزية</option>
+            <option value="en">الإنجليزية (English)</option>
+        </select>
+        <button type="button" onclick="pasteImageFromClipboardForOcr()" class="btn-primary" style="background: #0284c7; color: white; padding: 0.48rem 0.9rem; font-size: 0.85rem;">📋 لصق صورة</button>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div>
+        <div id="traineeOcrDropZone" onclick="document.getElementById('traineeOcrInput').click()" style="border: 3px dashed #0d9488; border-radius: 1rem; padding: 1.35rem; text-align: center; background: #f0fdfa; cursor: pointer; transition: all 0.25s ease;">
+            <div style="font-size: 2.5rem; line-height: 1;">🖼️</div>
+            <p style="font-weight: 800; color: #0f766e; margin-top: 0.5rem; font-size: 1rem;">اضغط لاختيار صورة أو اسحب الصورة وأفلتها هنا</p>
+            <p style="font-size: 0.82rem; color: #64748b; margin-top: 0.2rem;">يدعم صور الموبايل والورق المكتوب بخط اليد والمطبوع — أو اضغط Ctrl+V للصق</p>
+            <input type="file" id="traineeOcrInput" accept="image/*" class="hidden" onchange="handleTraineeOcrFileSelect(event)">
+        </div>
+
+        <div id="traineeOcrPreviewBox" class="hidden" style="margin-top: 0.85rem; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 0.75rem; padding: 0.75rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.5rem;">
+                <span id="traineeOcrFileName" style="font-size: 0.82rem; font-weight: 700; color: #1e293b;"></span>
+                <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
+                    <button type="button" onclick="rotateTraineeOcrImage(-90)" title="تدوير لليسار 90 درجة" style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; border-radius: 0.4rem; padding: 0.2rem 0.55rem; font-size: 0.78rem; font-weight: 700; cursor: pointer;">↺ تدوير يسار</button>
+                    <button type="button" onclick="rotateTraineeOcrImage(90)" title="تدوير لليمين 90 درجة" style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; border-radius: 0.4rem; padding: 0.2rem 0.55rem; font-size: 0.78rem; font-weight: 700; cursor: pointer;">↻ تدوير يمين</button>
+                    <button type="button" id="btnToggleEnhancedPreview" onclick="toggleTraineeOcrEnhancedPreview()" style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a; border-radius: 0.4rem; padding: 0.2rem 0.55rem; font-size: 0.78rem; font-weight: 700; cursor: pointer;">👁️ عرض المحسّنة</button>
+                    <button type="button" onclick="clearTraineeOcr()" style="background: #fee2e2; color: #b91c1c; border: none; border-radius: 0.4rem; padding: 0.2rem 0.55rem; font-size: 0.78rem; font-weight: 700; cursor: pointer;">✕ إزالة</button>
+                </div>
+            </div>
+            <img id="traineeOcrPreviewImg" src="" alt="معاينة الصورة" style="max-height: 230px; width: 100%; object-fit: contain; border-radius: 0.5rem; background: #ffffff; border: 1px solid #e2e8f0;">
+
+            <!-- شريط ضبط جودة قراءة خط اليد -->
+            <div style="margin-top: 0.65rem; padding: 0.6rem 0.75rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 0.6rem; display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; font-size: 0.8rem;">
+                <div style="display: flex; align-items: center; gap: 0.5rem; flex: 1; min-width: 190px;">
+                    <label for="traineeOcrInkStrength" style="font-weight: 700; color: #334155; white-space: nowrap;">🖋️ تقوية الحبر:</label>
+                    <input type="range" id="traineeOcrInkStrength" min="15" max="90" value="55" oninput="onTraineeOcrSettingsChanged()" style="flex: 1; cursor: pointer; accent-color: #0d9488;">
+                    <span id="traineeOcrInkVal" style="font-weight: 800; color: #0f766e; min-width: 28px; text-align: center;">55</span>
+                </div>
+                <label style="display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 700; color: #334155; cursor: pointer;">
+                    <input type="checkbox" id="traineeOcrRemoveLines" checked onchange="onTraineeOcrSettingsChanged()" style="width: 15px; height: 15px; accent-color: #0d9488;">
+                    <span>إزالة سطور الورقة</span>
+                </label>
+            </div>
+        </div>
+
+        <div style="margin-top: 0.9rem; display: flex; gap: 0.55rem; flex-wrap: wrap; align-items: center;">
+            <button type="button" id="btnRunTraineeOcr" onclick="runTraineeImageOcr(false)" class="btn-primary" style="background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%); color: white; flex: 1; justify-content: center;" disabled>🔍 قراءة محلية (بدون مفتاح)</button>
+            <button type="button" id="btnRunTraineeAiOcr" onclick="runTraineeImageOcr(true)" class="btn-primary" style="background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%); color: white; flex: 1; justify-content: center; padding: 0.75rem 1rem;" title="قراءة فائقة الدقة للجداول وصور واتساب وخط اليد باستخدام Gemini AI" disabled>🤖 قراءة بالذكاء الاصطناعي (الأدق)</button>
+        </div>
+
+        <!-- إعداد مفتاح الذكاء الاصطناعي (Gemini AI) للجداول وخط اليد -->
+        <details id="traineeOcrAiDetails" style="margin-top: 0.65rem; background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 0.65rem; padding: 0.55rem 0.75rem; font-size: 0.8rem;">
+            <summary style="cursor: pointer; font-weight: 800; color: #5b21b6;">🤖 إعداد القراءة بالذكاء الاصطناعي للجداول وخط اليد (Gemini API)</summary>
+            <div style="margin-top: 0.55rem; display: flex; gap: 0.45rem; flex-wrap: wrap; align-items: center;">
+                <input type="password" id="traineeOcrGeminiKey" autocomplete="new-password" spellcheck="false" class="form-input" placeholder="الصق مفتاح Gemini API هنا (يبدأ بـ AQ. أو AIza)" style="flex: 1; min-width: 180px; padding: 0.45rem 0.7rem; font-size: 0.8rem; border-width: 2px; direction: ltr;">
+                <button type="button" id="btnToggleGeminiKeyVis" onclick="toggleTraineeOcrKeyVisibility()" title="إظهار أو إخفاء المفتاح" style="background: #ede9fe; color: #5b21b6; border: 1px solid #c4b5fd; border-radius: 0.5rem; padding: 0.48rem 0.65rem; font-weight: 700; cursor: pointer; font-size: 0.8rem;">👁️</button>
+                <button type="button" onclick="saveTraineeOcrGeminiKey()" style="background: #6d28d9; color: white; border: none; border-radius: 0.5rem; padding: 0.48rem 0.85rem; font-weight: 700; cursor: pointer; font-size: 0.8rem;">💾 حفظ المفتاح</button>
+            </div>
+            <p style="margin: 0.45rem 0 0 0; color: #6b21a8; font-size: 0.76rem; font-weight: 600; line-height: 1.6;">
+                للحصول على مفتاح مجاني: افتح
+                <a href="https://aistudio.google.com/api-keys" target="_blank" rel="noopener noreferrer" style="color: #4c1d95; text-decoration: underline; font-weight: 800;">Google AI Studio</a>
+                ثم اضغط <b>Create API key</b> وانسخ المفتاح (يبدأ بـ <code>AQ.</code> أو <code>AIza</code>) والصقه هنا. يُحفظ المفتاح محلياً في متصفحك مرة واحدة فقط.
+            </p>
+        </details>
+
+        <div id="traineeOcrStatus" style="margin-top: 0.65rem; font-size: 0.85rem; font-weight: 700; min-height: 1.4rem;"></div>
+    </div>
+
+    <div style="display: flex; flex-direction: column;">
+        <label for="traineeOcrText" class="form-label" style="display: flex; justify-content: space-between; align-items: center;">
+            <span>📝 النص المستخلص من الصورة (قابل للتعديل):</span>
+            <span id="traineeOcrLineCount" style="font-size: 0.78rem; color: #0f766e; background: #ccfbf1; padding: 0.15rem 0.6rem; border-radius: 999px;">0 سطر</span>
+        </label>
+        <textarea id="traineeOcrText" rows="9" class="form-input" placeholder="سيظهر النص المستخلص من الصورة هنا..." oninput="updateTraineeOcrLineCount()" style="resize: vertical; line-height: 1.75; font-weight: 600; min-height: 240px;"></textarea>
+        <div style="margin-top: 0.85rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            <button type="button" onclick="fillTraineeFormFromOcr()" class="btn-primary" style="background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); color: white; padding: 0.55rem 0.95rem; font-size: 0.85rem;">✍️ تعبئة حقول المتدرب</button>
+            <button type="button" onclick="addLinesFromOcrAsTrainees()" class="btn-primary" style="background: linear-gradient(135deg, #16a34a 0%, #15803d 100%); color: white; padding: 0.55rem 0.95rem; font-size: 0.85rem;">👥 إضافة الأسطر كمتدربين</button>
+            <button type="button" onclick="copyTraineeOcrText()" class="btn-primary" style="background: #475569; color: white; padding: 0.55rem 0.95rem; font-size: 0.85rem;">📋 نسخ النص</button>
+            <button type="button" onclick="clearTraineeOcr()" class="btn-primary" style="background: #94a3b8; color: white; padding: 0.55rem 0.95rem; font-size: 0.85rem;">🧹 مسح</button>
+        </div>
+    </div>
 </div>
 </div>
 <div class="bg-white rounded-2xl shadow-xl p-6">
@@ -3097,6 +3195,810 @@ function clearAllTrainees() {
     logAction(uname, urole, 'مسح كافة سجلات المتدربين', 'delete');
     alert('تم مسح جميع بيانات المتدربين بنجاح');
 }
+
+// ==================== ميزة قراءة الصور واستخلاص الكتابة منها في صفحة المتدربين (OCR + تحسين خط اليد) ====================
+let traineeOcrImageDataUrl = '';
+let traineeOcrEnhancedDataUrl = '';
+let traineeOcrRotation = 0;
+let traineeOcrShowEnhanced = false;
+let traineeOcrTesseractLoaded = false;
+
+function scrollToTraineeOcr() {
+    const card = document.getElementById('traineeOcrCard');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function isValidGeminiApiKeyFormat(key) {
+    const clean = (key || '').replace(/\s+/g, '');
+    return /^(?:AIza[0-9A-Za-z_-]{20,}|AQ\.[0-9A-Za-z_.-]{20,})$/.test(clean);
+}
+
+function toggleTraineeOcrKeyVisibility() {
+    const el = document.getElementById('traineeOcrGeminiKey');
+    const btn = document.getElementById('btnToggleGeminiKeyVis');
+    if (!el) return;
+    const isHidden = (el.type === 'password');
+    el.type = isHidden ? 'text' : 'password';
+    if (btn) btn.textContent = isHidden ? '🙈' : '👁️';
+}
+
+function saveTraineeOcrGeminiKey() {
+    const el = document.getElementById('traineeOcrGeminiKey');
+    if (!el) return;
+    const key = el.value.replace(/\s+/g, '');
+    el.value = key;
+    if (key && !isValidGeminiApiKeyFormat(key)) {
+        setTraineeOcrStatus('⚠️ صيغة المفتاح غير صحيحة! مفتاح Google Gemini API الصحيح يبدأ بـ AQ. أو AIza. انسخه كاملاً من Google AI Studio.', 'error');
+        return;
+    }
+    try {
+        if (key) localStorage.setItem('traineeOcrGeminiKey', key);
+        else localStorage.removeItem('traineeOcrGeminiKey');
+    } catch (e) {}
+    setTraineeOcrStatus(key ? '✅ تم حفظ مفتاح Gemini بنجاح! سيُستخدم تلقائياً لقراءة الجداول وخط اليد بدقة عالية.' : 'تم مسح مفتاح الذكاء الاصطناعي.', 'success');
+}
+
+function setTraineeOcrStatus(message, type) {
+    const el = document.getElementById('traineeOcrStatus');
+    if (!el) return;
+    el.textContent = message || '';
+    if (type === 'error') el.style.color = '#dc2626';
+    else if (type === 'success') el.style.color = '#059669';
+    else if (type === 'loading') el.style.color = '#0284c7';
+    else el.style.color = '#475569';
+}
+
+function updateTraineeOcrLineCount() {
+    const ta = document.getElementById('traineeOcrText');
+    const badge = document.getElementById('traineeOcrLineCount');
+    if (!ta || !badge) return;
+    const lines = ta.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    badge.textContent = lines.length + ' سطر';
+}
+
+function loadImageElementFromDataUrl(dataUrl) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('تعذر تحميل الصورة للمعالجة'));
+        img.src = dataUrl;
+    });
+}
+
+// معالجة وتحسين الصورة خصيصاً لخط اليد والورق المصور بالموبايل
+// (تكبير الدقة + إزالة الظلال عبر Integral Image + إبراز حبر القلم الأزرق والأسود + إزالة سطور الورقة + حدة)
+async function preprocessImageForOcr(dataUrl, mode, rotationDeg, inkStrength, removeLines) {
+    const img = await loadImageElementFromDataUrl(dataUrl);
+    const rad = ((rotationDeg % 360) * Math.PI) / 180;
+    const isSwapped = (Math.abs(rotationDeg % 180) === 90);
+    const origW = isSwapped ? img.height : img.width;
+    const origH = isSwapped ? img.width : img.height;
+
+    // تكبير الصور الصغيرة لزيادة وضوح الحروف (خصوصاً الجداول المصورة بالواتساب وخط اليد)
+    const maxDim = Math.max(origW, origH);
+    let scale = 1;
+    if (mode !== 'raw') {
+        if (maxDim < 900) scale = 2.6;
+        else if (maxDim < 1400) scale = 2.0;
+        else if (maxDim < 1900) scale = 1.45;
+        else if (maxDim > 2800) scale = 2800 / maxDim;
+    } else if (maxDim > 2800) {
+        scale = 2800 / maxDim;
+    }
+
+    const w = Math.max(1, Math.round(origW * scale));
+    const h = Math.max(1, Math.round(origH * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.translate(w / 2, h / 2);
+    ctx.rotate(rad);
+    ctx.drawImage(img, -Math.round((img.width * scale) / 2), -Math.round((img.height * scale) / 2), Math.round(img.width * scale), Math.round(img.height * scale));
+    ctx.restore();
+
+    if (mode === 'raw' || mode === 'upscaled') {
+        return canvas.toDataURL('image/png');
+    }
+
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const data = imgData.data;
+    const totalPixels = w * h;
+
+    // 1. استخراج قناة الحبر (تمييز حبر القلم الأزرق والأسود والرصاص بقوة ضد خلفية الورقة)
+    const gray = new Float32Array(totalPixels);
+    for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const minCh = Math.min(r, g, b);
+        // حبر القلم الأزرق له R و G منخفضان مقارنة بـ B، لذا مزج minCh يُظهر القلم الأزرق داكناً وواضحاً
+        gray[p] = (mode === 'handwriting' || mode === 'auto')
+            ? (0.62 * minCh + 0.38 * lum)
+            : lum;
+    }
+
+    // 2. إزالة الظلال وتوحيد إضاءة الورقة باستخدام Integral Image (Summed-Area Table)
+    const integral = new Float64Array((w + 1) * (h + 1));
+    const stride = w + 1;
+    for (let y = 1; y <= h; y++) {
+        let rowSum = 0;
+        const srcRow = (y - 1) * w;
+        const curRow = y * stride;
+        const prevRow = (y - 1) * stride;
+        for (let x = 1; x <= w; x++) {
+            rowSum += gray[srcRow + (x - 1)];
+            integral[curRow + x] = integral[prevRow + x] + rowSum;
+        }
+    }
+
+    const winRadius = Math.max(18, Math.min(48, Math.round(Math.min(w, h) * 0.032)));
+    const normalized = new Float32Array(totalPixels);
+    for (let y = 0; y < h; y++) {
+        const y1 = Math.max(0, y - winRadius);
+        const y2 = Math.min(h - 1, y + winRadius);
+        const rowOffset = y * w;
+        const r1 = y1 * stride;
+        const r2 = (y2 + 1) * stride;
+        for (let x = 0; x < w; x++) {
+            const x1 = Math.max(0, x - winRadius);
+            const x2 = Math.min(w - 1, x + winRadius);
+            const area = (y2 - y1 + 1) * (x2 - x1 + 1);
+            const sum = integral[r2 + (x2 + 1)] - integral[r1 + (x2 + 1)] - integral[r2 + x1] + integral[r1 + x1];
+            const localBg = sum / area;
+            const val = gray[rowOffset + x];
+            // نسبة البيكسل إلى الخلفية المحلية (الورقة تصبح بيضاء ~255 والحبر يصبح داكناً)
+            let normVal = (localBg > 10) ? (val / localBg) * 248 : val;
+            if (normVal > 255) normVal = 255;
+            if (normVal < 0) normVal = 0;
+            normalized[rowOffset + x] = normVal;
+        }
+    }
+
+    // 3. تقليل/إزالة سطور الورقة المسطرة الأفقية (عند تفعيل الخيار في وضع خط اليد)
+    if (removeLines && (mode === 'handwriting' || mode === 'auto')) {
+        for (let y = 1; y < h - 1; y++) {
+            const rowOffset = y * w;
+            let midDarkCount = 0;
+            let rowSum = 0;
+            for (let x = 0; x < w; x++) {
+                const v = normalized[rowOffset + x];
+                rowSum += v;
+                if (v < 228 && v > 95) midDarkCount++;
+            }
+            const avgRow = rowSum / w;
+            // إذا كان السطر يحتوي على خط أفقي ممتد باهت نسبياً (سطر ورقة دفتر/جدول)
+            if (midDarkCount > w * 0.52 && avgRow > 145) {
+                for (let x = 0; x < w; x++) {
+                    const v = normalized[rowOffset + x];
+                    const up = normalized[(y - 1) * w + x];
+                    const dn = normalized[(y + 1) * w + x];
+                    // احتفظ بالحبر الداكن الحقيقي، وامسح فقط خط السطر الباهت الذي فوقه وتحته أبيض
+                    if (v > 115 && up > 225 && dn > 225) {
+                        normalized[rowOffset + x] = 252;
+                    }
+                }
+            }
+        }
+    }
+
+    // 4. منحنى تقوية الحبر وتبييض الخلفية (تباين لطيف للمطبوع بدون طمس الحروف الصغيرة، وتقوية أكبر لخط اليد)
+    const strength = Math.max(15, Math.min(90, Number(inkStrength) || 55));
+    const isPrinted = (mode === 'printed');
+    const whiteClip = isPrinted ? 232 : (236 - (strength - 15) * 0.25);
+    const blackClip = isPrinted ? 60 : (85 + (strength - 15) * 0.85);
+    const range = Math.max(20, whiteClip - blackClip);
+
+    const contrasted = new Float32Array(totalPixels);
+    for (let p = 0; p < totalPixels; p++) {
+        let v = normalized[p];
+        if (v >= whiteClip) v = 255;
+        else if (v <= blackClip) v = 0;
+        else {
+            const t = (v - blackClip) / range;
+            // منحنى جاما خفيف للحفاظ على نعومة الحروف العربية المتصلة
+            v = Math.pow(t, mode === 'handwriting' ? 1.35 : 1.15) * 255;
+        }
+        contrasted[p] = v;
+    }
+
+    // 5. تقوية حواف الحروف (Unsharp Mask + تغميق خفيف للخطوط الرفيعة جداً في خط اليد)
+    const finalBuf = new Uint8ClampedArray(totalPixels);
+    const sharpenAmount = (mode === 'handwriting') ? 0.65 : 0.4;
+    for (let y = 0; y < h; y++) {
+        const rowOffset = y * w;
+        for (let x = 0; x < w; x++) {
+            const idx = rowOffset + x;
+            const c = contrasted[idx];
+            if (x === 0 || y === 0 || x === w - 1 || y === h - 1) {
+                finalBuf[idx] = c;
+                continue;
+            }
+            const up = contrasted[idx - w];
+            const dn = contrasted[idx + w];
+            const lf = contrasted[idx - 1];
+            const rt = contrasted[idx + 1];
+            const avgNeighbors = (up + dn + lf + rt) * 0.25;
+            let sharp = c + (c - avgNeighbors) * sharpenAmount;
+            // في وضع خط اليد القوي، إذا كان البيكسل جزءاً من خط قلم رفيع نغمّقه قليلاً
+            if (mode === 'handwriting' && strength >= 50 && c < 210) {
+                const minN = Math.min(c, up, dn, lf, rt);
+                sharp = sharp * 0.72 + minN * 0.28;
+            }
+            if (sharp < 0) sharp = 0;
+            if (sharp > 255) sharp = 255;
+            finalBuf[idx] = sharp;
+        }
+    }
+
+    for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+        const v = finalBuf[p];
+        data[i] = v;
+        data[i + 1] = v;
+        data[i + 2] = v;
+        data[i + 3] = 255;
+    }
+    ctx.putImageData(imgData, 0, 0);
+    return canvas.toDataURL('image/png');
+}
+
+function cleanArabicOcrText(text) {
+    if (!text) return '';
+    return text
+        .split(/\r?\n/)
+        .map(line => {
+            let s = line
+                .replace(/[\u200E\u200F\u202A-\u202E]/g, '')
+                .replace(/[|~_^`]+/g, ' ')
+                .replace(/\s{2,}/g, ' ')
+                .trim();
+            // إزالة الأسطر العشوائية التي تحتوي فقط على رموز بلا حروف أو أرقام
+            if (/^[\W_]+$/.test(s)) return '';
+            return s;
+        })
+        .filter(Boolean)
+        .join('\n');
+}
+
+function scoreOcrResult(text, lang) {
+    if (!text) return 0;
+    const cleaned = cleanArabicOcrText(text);
+    if (!cleaned) return 0;
+    const arabicChars = (cleaned.match(/[\u0600-\u06FF]/g) || []).length;
+    const latinChars = (cleaned.match(/[A-Za-z]/g) || []).length;
+    const digits = (cleaned.match(/[0-9\u0660-\u0669]/g) || []).length;
+    const arabicWords = (cleaned.match(/[\u0600-\u06FF]{2,}/g) || []).length;
+    const latinWords = (cleaned.match(/[A-Za-z]{2,}/g) || []).length;
+    const garbage = (cleaned.match(/[^A-Za-z0-9\u0600-\u06FF\u0660-\u0669\s\-\/\.\:\،\(\)]/g) || []).length;
+    if (lang === 'en') {
+        return latinChars * 2 + latinWords * 3 + arabicChars + digits - garbage * 3;
+    }
+    if (lang === 'ar+en') {
+        return arabicChars * 2.5 + arabicWords * 4 + latinChars * 1.5 + latinWords * 2 + digits - garbage * 3;
+    }
+    // عند اختيار العربية فقط: نكافئ الحروف والكلمات العربية ونعاقب الأحرف اللاتينية المشوّهة (مثل IT Pr EP)
+    return arabicChars * 3 + arabicWords * 5 + digits - latinChars * 2.5 - garbage * 4;
+}
+
+async function refreshTraineeOcrPreview() {
+    if (!traineeOcrImageDataUrl) return;
+    const mode = (document.getElementById('traineeOcrMode') ? document.getElementById('traineeOcrMode').value : 'handwriting') || 'handwriting';
+    const inkStrength = document.getElementById('traineeOcrInkStrength') ? document.getElementById('traineeOcrInkStrength').value : 55;
+    const removeLines = document.getElementById('traineeOcrRemoveLines') ? document.getElementById('traineeOcrRemoveLines').checked : true;
+    const inkValEl = document.getElementById('traineeOcrInkVal');
+    if (inkValEl) inkValEl.textContent = inkStrength;
+
+    try {
+        traineeOcrEnhancedDataUrl = await preprocessImageForOcr(traineeOcrImageDataUrl, mode, traineeOcrRotation, inkStrength, removeLines);
+        const previewImg = document.getElementById('traineeOcrPreviewImg');
+        if (previewImg) {
+            if (traineeOcrShowEnhanced) {
+                previewImg.src = traineeOcrEnhancedDataUrl;
+            } else if (traineeOcrRotation % 360 !== 0) {
+                previewImg.src = await preprocessImageForOcr(traineeOcrImageDataUrl, 'raw', traineeOcrRotation, inkStrength, false);
+            } else {
+                previewImg.src = traineeOcrImageDataUrl;
+            }
+        }
+    } catch (e) {
+        console.warn('Preview preprocess error:', e);
+    }
+}
+
+function onTraineeOcrSettingsChanged() {
+    const inkStrength = document.getElementById('traineeOcrInkStrength') ? document.getElementById('traineeOcrInkStrength').value : 55;
+    const inkValEl = document.getElementById('traineeOcrInkVal');
+    if (inkValEl) inkValEl.textContent = inkStrength;
+    if (traineeOcrImageDataUrl) {
+        refreshTraineeOcrPreview();
+    }
+}
+
+async function rotateTraineeOcrImage(delta) {
+    if (!traineeOcrImageDataUrl) return;
+    traineeOcrRotation = (traineeOcrRotation + delta + 360) % 360;
+    await refreshTraineeOcrPreview();
+    setTraineeOcrStatus('تم تدوير الصورة (' + traineeOcrRotation + '°). اضغط "قراءة الصورة" لاستخلاص النص.', 'info');
+}
+
+function toggleTraineeOcrEnhancedPreview() {
+    traineeOcrShowEnhanced = !traineeOcrShowEnhanced;
+    const btn = document.getElementById('btnToggleEnhancedPreview');
+    if (btn) btn.textContent = traineeOcrShowEnhanced ? '🖼️ عرض الأصلية' : '👁️ عرض المحسّنة';
+    refreshTraineeOcrPreview();
+}
+
+function loadTraineeOcrImageFile(file) {
+    if (!file) return;
+    if (!file.type || !file.type.startsWith('image/')) {
+        setTraineeOcrStatus('يرجى اختيار ملف صورة صالح (PNG, JPG, JPEG, BMP, WEBP).', 'error');
+        return;
+    }
+    const reader = new FileReader();
+    reader.onload = async function(e) {
+        traineeOcrImageDataUrl = e.target.result;
+        traineeOcrRotation = 0;
+        const previewBox = document.getElementById('traineeOcrPreviewBox');
+        const previewImg = document.getElementById('traineeOcrPreviewImg');
+        const fileNameEl = document.getElementById('traineeOcrFileName');
+        const runBtn = document.getElementById('btnRunTraineeOcr');
+        const aiBtn = document.getElementById('btnRunTraineeAiOcr');
+        if (previewImg) previewImg.src = traineeOcrImageDataUrl;
+        if (fileNameEl) fileNameEl.textContent = '📎 ' + (file.name || 'صورة ملصقة');
+        if (previewBox) previewBox.classList.remove('hidden');
+        if (runBtn) runBtn.disabled = false;
+        if (aiBtn) aiBtn.disabled = false;
+        const savedValidKey = (localStorage.getItem('traineeOcrGeminiKey') || '').replace(/\s+/g, '');
+        const useAiAuto = isValidGeminiApiKeyFormat(savedValidKey);
+        setTraineeOcrStatus(useAiAuto ? '🤖 جاري قراءة الصورة بدقة عالية عبر الذكاء الاصطناعي...' : '⏳ جاري تحسين الصورة واستخلاص النص...', 'loading');
+        await refreshTraineeOcrPreview();
+        runTraineeImageOcr(useAiAuto);
+    };
+    reader.readAsDataURL(file);
+}
+
+function handleTraineeOcrFileSelect(event) {
+    const file = event && event.target && event.target.files ? event.target.files[0] : null;
+    if (file) loadTraineeOcrImageFile(file);
+}
+
+async function pasteImageFromClipboardForOcr() {
+    try {
+        if (navigator.clipboard && navigator.clipboard.read) {
+            const items = await navigator.clipboard.read();
+            for (const item of items) {
+                const imgType = item.types.find(t => t.startsWith('image/'));
+                if (imgType) {
+                    const blob = await item.getType(imgType);
+                    loadTraineeOcrImageFile(new File([blob], 'clipboard_image.png', { type: imgType }));
+                    return;
+                }
+            }
+            setTraineeOcrStatus('لا توجد صورة في الحافظة حالياً. انسخ صورة أو لقطة شاشة ثم اضغط Ctrl+V.', 'error');
+        } else {
+            setTraineeOcrStatus('اضغط على Ctrl+V مباشرة للصق الصورة من الحافظة.', 'info');
+        }
+    } catch (err) {
+        setTraineeOcrStatus('اضغط على Ctrl+V مباشرة في الصفحة للصق الصورة من الحافظة.', 'info');
+    }
+}
+
+function loadTesseractScriptFallback() {
+    return new Promise((resolve, reject) => {
+        if (window.Tesseract) { resolve(window.Tesseract); return; }
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        script.onload = () => { traineeOcrTesseractLoaded = true; resolve(window.Tesseract); };
+        script.onerror = () => reject(new Error('تعذر تحميل مكتبة OCR من الإنترنت'));
+        document.head.appendChild(script);
+    });
+}
+
+async function callSingleOcrEngine(imageDataUrl, lang) {
+    // 1. محرك Windows OCR المحلي (سريع ويعمل بدون إنترنت)
+    try {
+        const resp = await fetch('/api/ocr-image', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ imageBase64: imageDataUrl, language: lang })
+        });
+        if (resp.ok) {
+            const resData = await resp.json();
+            if (resData && resData.success) {
+                return { text: resData.text || '', engine: resData.engine || 'Windows OCR' };
+            }
+            throw new Error((resData && resData.error) || 'فشل محرك OCR المحلي');
+        }
+        throw new Error('الخادم المحلي غير متاح');
+    } catch (localErr) {
+        // 2. بديل المتصفح Tesseract.js
+        const Tesseract = await loadTesseractScriptFallback();
+        const tessLang = (lang === 'en') ? 'eng' : (lang === 'ar+en' ? 'ara+eng' : 'ara');
+        const result = await Tesseract.recognize(imageDataUrl, tessLang);
+        return { text: (result && result.data && result.data.text) ? result.data.text.trim() : '', engine: 'Tesseract.js (' + tessLang + ')' };
+    }
+}
+
+async function callGeminiVisionOcr(imageDataUrl, lang, rawApiKey) {
+    const apiKey = (rawApiKey || '').replace(/\s+/g, '');
+    if (!isValidGeminiApiKeyFormat(apiKey)) {
+        const det = document.getElementById('traineeOcrAiDetails');
+        if (det) det.open = true;
+        throw new Error('مفتاح Gemini API غير صالح. افتح قسم "إعداد القراءة بالذكاء الاصطناعي" وأدخل مفتاحاً صحيحاً يبدأ بـ AQ. أو AIza من Google AI Studio.');
+    }
+
+    const parts = imageDataUrl.split(',');
+    const mimeMatch = parts[0].match(/data:(image\/[a-zA-Z0-9+.-]+);base64/);
+    const mimeType = mimeMatch ? mimeMatch[1] : 'image/png';
+    const b64Data = parts[1] || parts[0];
+
+    const promptText = (lang === 'en')
+        ? 'Transcribe ALL printed and handwritten text from this image accurately. If it is a table of names/people, put each person on a separate line (Name - School/Organization if present), skipping table headers and row numbers. Return ONLY the clean extracted lines with no markdown or extra commentary.'
+        : 'اقرأ واستخرج جميع الأسماء والنصوص المكتوبة في هذه الصورة بدقة تامة (سواء كانت في جدول مطبوع أو مكتوبة بخط اليد). إذا كانت الصورة تحتوي على جدول بأسماء أشخاص ومدارس أو جهات عمل، اكتب كل صف في سطر مستقل بصيغة: الاسم - المدرسة (بدون أرقام التسلسل وبدون صف العناوين وبدون رموز جدول أو علامات تنسيق). أعد الأسطر المستخلصة فقط بدون أي مقدمات أو شروحات.';
+
+    const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+    let lastError = null;
+
+    for (let i = 0; i < modelsToTry.length; i++) {
+        const modelName = modelsToTry[i];
+        const resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': apiKey
+            },
+            body: JSON.stringify({
+                contents: [{
+                    parts: [
+                        { text: promptText },
+                        { inline_data: { mime_type: mimeType, data: b64Data } }
+                    ]
+                }],
+                generationConfig: { temperature: 0.1 }
+            })
+        });
+
+        if (resp.ok) {
+            const json = await resp.json();
+            const outText = json && json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts
+                ? json.candidates[0].content.parts.map(p => p.text || '').join('\n').trim()
+                : '';
+            return { text: outText, engine: 'Gemini AI (' + modelName + ')' };
+        }
+
+        const errJson = await resp.json().catch(() => ({}));
+        const rawMsg = (errJson.error && errJson.error.message) || ('خطأ من خدمة الذكاء الاصطناعي (' + resp.status + ')');
+        if (/API key not valid|API_KEY_INVALID|invalid api key/i.test(rawMsg)) {
+            const det = document.getElementById('traineeOcrAiDetails');
+            if (det) det.open = true;
+            throw new Error('مفتاح Gemini API مرفوض من Google. تأكد من إنشاء مفتاح صحيح من Google AI Studio ونسخه كاملاً ثم الضغط على "حفظ المفتاح".');
+        }
+        lastError = new Error(rawMsg);
+        if (resp.status !== 404 && resp.status !== 503 && resp.status !== 429) {
+            break;
+        }
+    }
+    throw lastError || new Error('تعذر الاتصال بخدمة Gemini AI');
+}
+
+async function runTraineeImageOcr(useAiVision) {
+    if (!traineeOcrImageDataUrl) {
+        setTraineeOcrStatus('يرجى اختيار أو لصق صورة أولاً.', 'error');
+        return;
+    }
+    const lang = (document.getElementById('traineeOcrLang') ? document.getElementById('traineeOcrLang').value : 'ar') || 'ar';
+    const mode = (document.getElementById('traineeOcrMode') ? document.getElementById('traineeOcrMode').value : 'handwriting') || 'handwriting';
+    const inkStrength = document.getElementById('traineeOcrInkStrength') ? document.getElementById('traineeOcrInkStrength').value : 55;
+    const removeLines = document.getElementById('traineeOcrRemoveLines') ? document.getElementById('traineeOcrRemoveLines').checked : true;
+
+    const runBtn = document.getElementById('btnRunTraineeOcr');
+    const aiBtn = document.getElementById('btnRunTraineeAiOcr');
+    const textArea = document.getElementById('traineeOcrText');
+
+    if (useAiVision) {
+        const keyInput = document.getElementById('traineeOcrGeminiKey');
+        const apiKey = (keyInput && keyInput.value.trim()) || localStorage.getItem('traineeOcrGeminiKey') || '';
+        if (!apiKey) {
+            const det = document.getElementById('traineeOcrAiDetails');
+            if (det) det.open = true;
+            setTraineeOcrStatus('⚠️ لقراءة الجداول وخط اليد بالذكاء الاصطناعي (AI)، أدخل مفتاح Gemini API في القسم المفتوح أدناه واضغط "حفظ المفتاح".', 'error');
+            return;
+        }
+    }
+
+    if (runBtn) { runBtn.disabled = true; runBtn.textContent = '⏳ جاري القراءة...'; }
+    if (aiBtn) { aiBtn.disabled = true; }
+
+    try {
+        let bestText = '';
+        let engineUsed = '';
+
+        if (useAiVision) {
+            setTraineeOcrStatus('🤖 جاري قراءة خط اليد بدقة فائقة عبر الذكاء الاصطناعي...', 'loading');
+            const keyInput = document.getElementById('traineeOcrGeminiKey');
+            const apiKey = (keyInput && keyInput.value.trim()) || localStorage.getItem('traineeOcrGeminiKey') || '';
+            const rotatedImg = await preprocessImageForOcr(traineeOcrImageDataUrl, 'raw', traineeOcrRotation, inkStrength, false);
+            const aiRes = await callGeminiVisionOcr(rotatedImg, lang, apiKey);
+            bestText = cleanArabicOcrText(aiRes.text);
+            engineUsed = aiRes.engine;
+        } else {
+            const firstPassMode = (mode === 'auto') ? 'printed' : mode;
+            setTraineeOcrStatus('⏳ جاري تحسين الصورة وقراءة النص...', 'loading');
+            const enhancedImg = await preprocessImageForOcr(traineeOcrImageDataUrl, firstPassMode, traineeOcrRotation, inkStrength, removeLines);
+            traineeOcrEnhancedDataUrl = enhancedImg;
+            if (traineeOcrShowEnhanced && document.getElementById('traineeOcrPreviewImg')) {
+                document.getElementById('traineeOcrPreviewImg').src = enhancedImg;
+            }
+
+            const pass1 = await callSingleOcrEngine(enhancedImg, lang);
+            bestText = cleanArabicOcrText(pass1.text);
+            engineUsed = pass1.engine + (firstPassMode !== 'raw' ? ' (' + (firstPassMode === 'printed' ? 'مطبوع/جداول' : 'تحسين خط اليد') + ')' : '');
+
+            // في الوضع التلقائي أو إذا كانت النتيجة ضعيفة أو مليئة بحروف غير عربية، نقارن مع الصورة المكبرة الأصلية ووضع خط اليد ونختار الأدق تلقائياً
+            let bestScore = scoreOcrResult(bestText, lang);
+            const arCount1 = (bestText.match(/[\u0600-\u06FF]/g) || []).length;
+            const latCount1 = (bestText.match(/[A-Za-z]/g) || []).length;
+            const looksGarbledArabic = (lang === 'ar' && (bestScore < 40 || (latCount1 > arCount1 && latCount1 > 8)));
+
+            if (mode === 'auto' || (mode !== 'raw' && looksGarbledArabic)) {
+                setTraineeOcrStatus('⏳ جاري إجراء فحص مزدوج لمقارنة الدقة واختيار أفضل نتيجة...', 'loading');
+                const upscaledRaw = await preprocessImageForOcr(traineeOcrImageDataUrl, 'upscaled', traineeOcrRotation, inkStrength, false);
+                const pass2 = await callSingleOcrEngine(upscaledRaw, lang);
+                const text2 = cleanArabicOcrText(pass2.text);
+                const score2 = scoreOcrResult(text2, lang);
+                if (score2 > bestScore) {
+                    bestText = text2;
+                    bestScore = score2;
+                    engineUsed = pass2.engine + ' (الصورة المكبّرة)';
+                }
+
+                if (mode === 'auto' && bestScore < 45) {
+                    const hwImg = await preprocessImageForOcr(traineeOcrImageDataUrl, 'handwriting', traineeOcrRotation, inkStrength, removeLines);
+                    const pass3 = await callSingleOcrEngine(hwImg, lang);
+                    const text3 = cleanArabicOcrText(pass3.text);
+                    const score3 = scoreOcrResult(text3, lang);
+                    if (score3 > bestScore) {
+                        bestText = text3;
+                        bestScore = score3;
+                        engineUsed = pass3.engine + ' (تحسين خط اليد)';
+                    }
+                }
+            }
+        }
+
+        if (textArea) textArea.value = bestText;
+        updateTraineeOcrLineCount();
+
+        if (bestText.trim()) {
+            setTraineeOcrStatus('✅ تم استخلاص النص بنجاح (' + engineUsed + '). يمكنك تعديله أو ضبط شريط "تقوية الحبر" وإعادة القراءة.', 'success');
+        } else {
+            setTraineeOcrStatus('⚠️ لم يتم التعرف على نص واضح. جرّب تعديل شريط "تقوية الحبر" أو تدوير الصورة، أو استخدم زر "قراءة خط اليد (AI)" للخط الصعب.', 'error');
+        }
+    } catch (err) {
+        setTraineeOcrStatus('❌ تعذر قراءة الصورة: ' + (err.message || err), 'error');
+    } finally {
+        if (runBtn) {
+            runBtn.disabled = false;
+            runBtn.textContent = '🔍 قراءة محلية (بدون مفتاح)';
+        }
+        if (aiBtn) aiBtn.disabled = false;
+    }
+}
+
+function copyTraineeOcrText() {
+    const ta = document.getElementById('traineeOcrText');
+    if (!ta || !ta.value.trim()) { alert('لا يوجد نص مستخلص لنسخه'); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(ta.value).then(() => setTraineeOcrStatus('✅ تم نسخ النص المستخلص إلى الحافظة.', 'success'));
+    } else {
+        ta.select();
+        document.execCommand('copy');
+        setTraineeOcrStatus('✅ تم نسخ النص المستخلص إلى الحافظة.', 'success');
+    }
+}
+
+function clearTraineeOcr() {
+    traineeOcrImageDataUrl = '';
+    traineeOcrEnhancedDataUrl = '';
+    traineeOcrRotation = 0;
+    traineeOcrShowEnhanced = false;
+    const btnToggle = document.getElementById('btnToggleEnhancedPreview');
+    if (btnToggle) btnToggle.textContent = '👁️ عرض المحسّنة';
+    const inp = document.getElementById('traineeOcrInput');
+    const previewBox = document.getElementById('traineeOcrPreviewBox');
+    const previewImg = document.getElementById('traineeOcrPreviewImg');
+    const ta = document.getElementById('traineeOcrText');
+    const runBtn = document.getElementById('btnRunTraineeOcr');
+    const aiBtn = document.getElementById('btnRunTraineeAiOcr');
+    if (inp) inp.value = '';
+    if (previewBox) previewBox.classList.add('hidden');
+    if (previewImg) previewImg.src = '';
+    if (ta) ta.value = '';
+    if (runBtn) runBtn.disabled = true;
+    if (aiBtn) aiBtn.disabled = true;
+    updateTraineeOcrLineCount();
+    setTraineeOcrStatus('', 'info');
+}
+
+function fillTraineeFormFromOcr() {
+    const ta = document.getElementById('traineeOcrText');
+    const rawText = ta ? ta.value.trim() : '';
+    if (!rawText) { alert('لا يوجد نص مستخلص لتعبئة الحقول'); return; }
+
+    const lines = rawText.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    const jobOptions = ['معلم جامعي', 'معاون مدير مدرسة', 'مدير مدرسة', 'مرشد تربوي', 'الإشراف', 'معلم', 'مدرس', 'موظف'];
+
+    let nameVal = '';
+    let jobVal = '';
+    let schoolVal = '';
+    let specVal = '';
+    let courseVal = '';
+    let dateVal = '';
+
+    const extractAfterLabel = (line, patterns) => {
+        for (const p of patterns) {
+            const m = line.match(p);
+            if (m && m[1] && m[1].trim()) return m[1].trim();
+        }
+        return '';
+    };
+
+    lines.forEach(line => {
+        if (!nameVal) {
+            nameVal = extractAfterLabel(line, [
+                /^(?:اسم\s*المتدرب|الاسم\s*الثلاثي|الاسم\s*الكامل|الاسم)\s*[:\-–]\s*(.+)$/,
+                /^(?:السيد|السيدة|الست)\s+(.+)$/
+            ]);
+        }
+        if (!jobVal) {
+            const jobExplicit = extractAfterLabel(line, [/^(?:الوظيفة|العنوان\s*الوظيفي)\s*[:\-–]\s*(.+)$/]);
+            const checkStr = jobExplicit || line;
+            for (const opt of jobOptions) {
+                if (checkStr.includes(opt)) { jobVal = opt; break; }
+            }
+        }
+        if (!schoolVal) {
+            schoolVal = extractAfterLabel(line, [/^(?:مكان\s*العمل|المدرسة|الجهة|الدائرة)\s*[:\-–]\s*(.+)$/]);
+            if (!schoolVal && /(?:مدرسة|ثانوية|متوسطة|إعدادية|اعدادية|مديرية|معهد)/.test(line) && line !== nameVal) {
+                schoolVal = line;
+            }
+        }
+        if (!specVal) {
+            specVal = extractAfterLabel(line, [/^(?:الاختصاص|التخصص)\s*[:\-–]\s*(.+)$/]);
+        }
+        if (!courseVal) {
+            courseVal = extractAfterLabel(line, [/^(?:الدورة|اسم\s*الدورة|عنوان\s*الدورة|النشاط)\s*[:\-–]\s*(.+)$/]);
+            if (!courseVal && /^(?:دورة|ورشة|ندوة)/.test(line)) {
+                courseVal = line;
+            }
+        }
+        if (!dateVal) {
+            const normDigits = line.replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660));
+            const isoMatch = normDigits.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+            const dmyMatch = normDigits.match(/(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+            if (isoMatch) {
+                dateVal = isoMatch[1] + '-' + isoMatch[2].padStart(2, '0') + '-' + isoMatch[3].padStart(2, '0');
+            } else if (dmyMatch) {
+                dateVal = dmyMatch[3] + '-' + dmyMatch[2].padStart(2, '0') + '-' + dmyMatch[1].padStart(2, '0');
+            }
+        }
+    });
+
+    if (!nameVal && lines.length > 0) {
+        nameVal = lines[0].replace(/^[\d\u0660-\u0669]+[\.\-\)\s]+/, '').trim();
+    }
+
+    if (nameVal && document.getElementById('traineeName')) document.getElementById('traineeName').value = nameVal;
+    if (jobVal && document.getElementById('traineeJob')) document.getElementById('traineeJob').value = jobVal;
+    if (schoolVal && document.getElementById('traineeSchool')) document.getElementById('traineeSchool').value = schoolVal;
+    if (specVal && document.getElementById('traineeSpecialization')) document.getElementById('traineeSpecialization').value = specVal;
+    if (courseVal && document.getElementById('traineeCourse')) document.getElementById('traineeCourse').value = courseVal;
+    if (dateVal && document.getElementById('traineeDate')) document.getElementById('traineeDate').value = dateVal;
+
+    const formEl = document.getElementById('traineesForm');
+    if (formEl) formEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTraineeOcrStatus('✅ تم تعبئة حقول المتدرب من النص المستخلص. راجع البيانات ثم اضغط "إضافة".', 'success');
+}
+
+function addLinesFromOcrAsTrainees() {
+    const ta = document.getElementById('traineeOcrText');
+    const rawText = ta ? ta.value.trim() : '';
+    if (!rawText) { alert('لا يوجد نص مستخلص لإضافته'); return; }
+
+    const cleanedLines = rawText
+        .split(/\r?\n/)
+        .map(s => s.replace(/^[\d\u0660-\u0669]+[\.\-\)\/\s]+/, '').trim())
+        .filter(s => s.length >= 2);
+
+    if (cleanedLines.length === 0) { alert('لم يتم العثور على أسماء صالحة في النص'); return; }
+
+    const defaultJob = (document.getElementById('traineeJob') ? document.getElementById('traineeJob').value.trim() : '') || '-';
+    const defaultSchool = (document.getElementById('traineeSchool') ? document.getElementById('traineeSchool').value.trim() : '') || '-';
+    const defaultSpec = (document.getElementById('traineeSpecialization') ? document.getElementById('traineeSpecialization').value.trim() : '') || '-';
+    const defaultCourse = (document.getElementById('traineeCourse') ? document.getElementById('traineeCourse').value.trim() : '') || '-';
+    const defaultDate = (document.getElementById('traineeDate') ? document.getElementById('traineeDate').value.trim() : '') || '-';
+
+    if (!confirm('سيتم إضافة (' + cleanedLines.length + ') متدرب من الأسطر المستخلصة إلى سجل المتدربين.\n(سيتم استخدام الدورة/الوظيفة/التاريخ المحددة في النموذج أعلاه إن وُجدت)\n\nهل تريد المتابعة؟')) {
+        return;
+    }
+
+    cleanedLines.forEach(line => {
+        let personName = line;
+        let personSchool = defaultSchool;
+        const sepMatch = line.match(/^(.+?)\s+(?:[-–—|])\s+(.+)$/);
+        if (sepMatch && sepMatch[1].trim().length >= 2 && sepMatch[2].trim().length >= 2) {
+            personName = sepMatch[1].trim();
+            personSchool = sepMatch[2].trim();
+        }
+        traineesData.push({
+            id: traineesCounter++,
+            name: personName,
+            job: defaultJob,
+            school: personSchool,
+            specialization: defaultSpec,
+            course: defaultCourse,
+            date: defaultDate,
+            phone: '-'
+        });
+    });
+
+    saveLocalBackup();
+    renderTraineesTable();
+    const uname = (currentUser && currentUser.username) ? currentUser.username : 'غير معروف';
+    const urole = (currentUser && currentUser.role) ? currentUser.role : 'غير معروف';
+    logAction(uname, urole, 'إضافة ' + cleanedLines.length + ' متدرب من قراءة صورة (OCR)', 'add');
+    setTraineeOcrStatus('✅ تمت إضافة ' + cleanedLines.length + ' متدرب إلى السجل بنجاح.', 'success');
+    alert('تمت إضافة ' + cleanedLines.length + ' متدرب إلى سجل المتدربين بنجاح!');
+}
+
+// تفعيل السحب والإفلات ولصق الصور (Ctrl+V) وتحميل مفتاح الذكاء الاصطناعي المحفوظ
+document.addEventListener('DOMContentLoaded', () => {
+    const savedKey = localStorage.getItem('traineeOcrGeminiKey') || '';
+    const keyInput = document.getElementById('traineeOcrGeminiKey');
+    if (keyInput && savedKey) keyInput.value = savedKey;
+
+    const dropZone = document.getElementById('traineeOcrDropZone');
+    if (dropZone) {
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.style.background = '#ccfbf1';
+            dropZone.style.borderColor = '#0f766e';
+        });
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.style.background = '#f0fdfa';
+            dropZone.style.borderColor = '#0d9488';
+        });
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.style.background = '#f0fdfa';
+            dropZone.style.borderColor = '#0d9488';
+            const file = e.dataTransfer && e.dataTransfer.files ? e.dataTransfer.files[0] : null;
+            if (file) loadTraineeOcrImageFile(file);
+        });
+    }
+});
+
+document.addEventListener('paste', (e) => {
+    const traineesSec = document.getElementById('traineesSection');
+    if (!traineesSec || traineesSec.classList.contains('hidden')) return;
+    const items = e.clipboardData && e.clipboardData.items ? e.clipboardData.items : [];
+    for (let i = 0; i < items.length; i++) {
+        if (items[i].type && items[i].type.startsWith('image/')) {
+            const file = items[i].getAsFile();
+            if (file) {
+                e.preventDefault();
+                loadTraineeOcrImageFile(file);
+                break;
+            }
+        }
+    }
+});
 
 function exportTraineesToExcel() {
 if (traineesData.length === 0) { alert('لا توجد بيانات'); return; }
